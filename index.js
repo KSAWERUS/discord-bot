@@ -16,40 +16,38 @@ const TASK_CHANNEL_ID = '1495489406331785410';
 const MOD_CHANNEL_ID = '1494424076016554077';
 const REQUIRED_ROLE_ID = '1494385605369532547';
 
-// ✅ BOT GOTOWY
+// ✅ READY
 client.on('ready', () => {
   console.log(`Zalogowano jako ${client.user.tag}`);
 });
 
-// 💬 WIADOMOŚCI
+// 💬 MESSAGE HANDLER
 client.on('messageCreate', async message => {
   if (message.author.bot) return;
   if (message.channel.id !== TASK_CHANNEL_ID) return;
 
   const member = message.member;
+  const userId = message.author.id;
 
-  // ❌ brak roli → ignoruj
+  // 🔒 brak roli → usuń i stop
   if (!member.roles.cache.has(REQUIRED_ROLE_ID)) {
     await message.delete().catch(() => {});
     return;
   }
 
-  const userId = message.author.id;
+  // ⏳ cooldown check
+  const now = Date.now();
 
-  // 🧠 poprawiony cooldown (dokładny)
-const now = Date.now();
-const cooldownTime = 60 * 1000; // 1 minuta
+  if (cooldown.has(userId)) {
+    const expiration = cooldown.get(userId);
 
-if (cooldown.has(userId)) {
-  const expiration = cooldown.get(userId);
-
-  if (now < expiration) {
-    await message.delete().catch(() => {});
-    return;
-  } else {
-    cooldown.delete(userId); // 🧠 czyści stary cooldown
+    if (now < expiration) {
+      await message.delete().catch(() => {});
+      return;
+    } else {
+      cooldown.delete(userId);
+    }
   }
-}
 
   await message.delete().catch(() => {});
 
@@ -76,13 +74,22 @@ if (cooldown.has(userId)) {
   });
 });
 
-// 🔘 PRZYCISKI
+// 🔘 BUTTON HANDLER
 client.on('interactionCreate', async interaction => {
   if (!interaction.isButton()) return;
 
+  const member = interaction.member;
   const userId = interaction.user.id;
 
-  // 🔒 tylko autor może klikać
+  // 🔒 brak roli
+  if (!member.roles.cache.has(REQUIRED_ROLE_ID)) {
+    return interaction.reply({
+      content: 'Nie masz wymaganej roli.',
+      ephemeral: true
+    });
+  }
+
+  // 🔒 tylko autor
   if (!interaction.customId.endsWith(userId)) {
     return interaction.reply({
       content: 'To nie Twoje zadanie!',
@@ -92,9 +99,8 @@ client.on('interactionCreate', async interaction => {
 
   if (!progress.has(userId)) return;
 
-  let userData = progress.get(userId);
-
-  const btnId = interaction.customId.split('_')[0]; // btn1 / btn2
+  const userData = progress.get(userId);
+  const btnId = interaction.customId.split('_')[0];
 
   if (!userData.buttons.includes(btnId)) {
     userData.buttons.push(btnId);
@@ -102,10 +108,11 @@ client.on('interactionCreate', async interaction => {
 
   await interaction.deferUpdate();
 
+  // ✅ oba buttony kliknięte
   if (userData.buttons.includes('btn1') && userData.buttons.includes('btn2')) {
 
     progress.delete(userId);
-    cooldown.set(userId, Date.now() + 60000); // 1 minuta
+    cooldown.set(userId, Date.now() + 60 * 1000); // 1 minuta
 
     const modChannel = interaction.guild.channels.cache.get(MOD_CHANNEL_ID);
 
@@ -119,5 +126,5 @@ client.on('interactionCreate', async interaction => {
   }
 });
 
-// 🔐 TOKEN
+// 🔐 LOGIN
 client.login(process.env.TOKEN);
