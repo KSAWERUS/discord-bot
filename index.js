@@ -11,23 +11,21 @@ const client = new Client({
 const cooldown = new Map();
 const progress = new Map();
 
-const TASK_CHANNEL_ID = '1495489406331785410'; // 🗒️zadania
-const MOD_CHANNEL_ID = '1494424076016554077';  // 🔧moderacja
+const TASK_CHANNEL_ID = '1495489406331785410';
+const MOD_CHANNEL_ID = '1494424076016554077';
 
 // ✅ BOT GOTOWY
 client.on('ready', () => {
   console.log(`Zalogowano jako ${client.user.tag}`);
 });
 
-// 💬 WIADOMOŚCI
+// 💬 WIADOMOŚCI → TWORZENIE PRZYCISKÓW
 client.on('messageCreate', async message => {
   if (message.author.bot) return;
-
   if (message.channel.id !== TASK_CHANNEL_ID) return;
 
   const userId = message.author.id;
 
-  // cooldown 1 minuta
   if (cooldown.has(userId)) {
     const timeLeft = cooldown.get(userId) - Date.now();
     if (timeLeft > 0) {
@@ -43,7 +41,6 @@ client.on('messageCreate', async message => {
       .setCustomId('btn1')
       .setLabel('1️⃣')
       .setStyle(ButtonStyle.Primary),
-
     new ButtonBuilder()
       .setCustomId('btn2')
       .setLabel('2️⃣')
@@ -72,7 +69,7 @@ client.on('interactionCreate', async interaction => {
     userProgress.push(interaction.customId);
   }
 
-  await interaction.reply({ content: 'Kliknięto!', ephemeral: true });
+  await interaction.deferUpdate();
 
   if (userProgress.includes('btn1') && userProgress.includes('btn2')) {
 
@@ -87,10 +84,7 @@ client.on('interactionCreate', async interaction => {
       );
     }
 
-    await interaction.followUp({
-      content: `✅ Zadanie wykonane! Administracja została powiadomiona.`,
-      ephemeral: true
-    });
+    await interaction.message.delete().catch(() => {});
   }
 });
 
